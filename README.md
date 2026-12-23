@@ -2,10 +2,13 @@
 
 Habit tracker e lista de tarefas para iPhone, instalado pelo Safari (Compartilhar → Adicionar à Tela de Início). Funciona offline.
 
-Os dados ficam só no aparelho; nada é enviado para este repositório nem para um servidor.
+Sem conta, os dados ficam só no aparelho. Com o login do Google, ficam também no Firestore, em um documento que só a própria conta lê. Nada é gravado neste repositório.
 
 - `index.html`, `app.css`, `app.js`: telas e animações
 - `logic.js`: streaks, tarefas e backup
+- `cloud.js`: login com Google e sincronização, sem bibliotecas externas
+- `config.js`: identificadores do projeto Firebase (vazio = sem login)
+- `firestore.rules`: regras de acesso, para colar no console do Firebase
 - `sw.js`: funcionamento offline
 - `testes/`: rode com `node --test testes/logic.test.js`
 

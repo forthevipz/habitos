@@ -18,3 +18,14 @@ test('backup adulterado: valores perigosos são trocados por seguros',()=>{
 test('backup adulterado: estrutura ruim é recusada',()=>{
   a.equal(mal(s=>s.habits[1].id='agua'),null);a.equal(mal(s=>s.habits[0].id=5),null);a.equal(mal(s=>s.habits[0].id='"><img src=x>'),null);
   a.equal(mal(s=>s.habits=Array.from({length:61},(_,i)=>({...s.habits[0],id:'a'+i}))),null);a.equal(mal(s=>s.tasks=[null]),null)});
+
+const cp=x=>JSON.parse(JSON.stringify(x)),mk3=()=>{const b=L.fresh('2026-12-01');b.tasks=[{id:'a',t:'A',made:T,done:null},{id:'b',t:'B',made:T,done:null}];return[b,cp(b),cp(b)]};
+test('junção: mudanças dos dois lados sobrevivem',()=>{const[b,m,t]=mk3();m.habits[0].log[T]=3;t.habits[1].log[T]=2;m.tasks[0].done=T;t.tasks.push({id:'c',t:'C',made:T,done:null});m.name='X';
+  const r=L.merge(b,m,t);a.equal(r.habits[0].log[T],3);a.equal(r.habits[1].log[T],2);a.equal(r.tasks[0].done,T);a.equal(r.tasks.length,3);a.equal(r.name,'X')});
+test('junção: apagar vale, mas não perde edição do outro lado',()=>{const[b,m,t]=mk3();m.tasks.shift();t.tasks.splice(1,1);m.habits.splice(3,1);t.habits[3].log[T]=1;
+  const r=L.merge(b,m,t);a.equal(r.tasks.length,0);a.ok(r.habits.some(h=>h.id==='cardio'))});
+test('junção: conflito no mesmo dia fica com o maior; desmarcar vale',()=>{const[b,m,t]=mk3();m.habits[0].log[T]=5;t.habits[0].log[T]=3;b.habits[4].log[T]=t.habits[4].log[T]=1;
+  const r=L.merge(b,m,t);a.equal(r.habits[0].log[T],5);a.equal(r.habits[4].log[T],undefined)});
+test('junção: estável e igual nos dois sentidos quando não há conflito',()=>{const[b,m,t]=mk3();m.habits[0].log[T]=1;t.habits[2].log[T]=1;a.equal(L.canon(L.merge(b,m,t)),L.canon(L.merge(b,t,m)));const r=L.merge(b,m,t);a.equal(L.canon(L.merge(r,r,r)),L.canon(r))});
+test('app novo é reconhecido; usado não',()=>{const s=L.fresh(T);a.ok(L.pristine(s));s.habits[2].log[T]=1;a.ok(!L.pristine(s))});
+test('limpa tarefas feitas antigas',()=>a.equal(L.prune([{done:'2026-10-01'},{done:null},{done:T}],T).length,2));

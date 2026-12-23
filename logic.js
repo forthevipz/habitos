@@ -59,6 +59,41 @@ const Logic = {
       log: Object.fromEntries(Object.entries(h.log).filter(([k, v]) => Logic.valid(k, day) && int(v, 0, goal)).map(([k, v]) => [k, int(v, 0, goal)])) } });
     const tasks = s.tasks.map(t => ({ id: t.id, t: str(t.t, 120), made: Logic.valid(t.made, day) ? t.made : today, done: Logic.valid(t.done, day) ? t.done : null }));
     return { v: 1, name: str(s.name, 30), tasks, habits };
-  }
+  },
+
+  // Texto sempre igual para o mesmo conteúdo, para comparar versões.
+  canon(s) { return JSON.stringify({ v: 1, name: s.name, tasks: s.tasks.map(t => ({ id: t.id, t: t.t, made: t.made, done: t.done || null })),
+    habits: s.habits.map(h => ({ id: h.id, n: h.n, goal: h.goal, unit: h.unit, freq: h.freq, color: h.color, ml: h.ml, start: h.start, log: Object.fromEntries(Object.entries(h.log).sort(([a], [b]) => a < b ? -1 : 1)) })) }) },
+
+  // App recém-instalado, em que ninguém mexeu ainda.
+  pristine(s) { const f = Logic.fresh(Logic.MIN); return Logic.canon({ ...s, habits: s.habits.map(h => ({ ...h, start: Logic.MIN })) }) === Logic.canon(f) },
+
+  // Junta dois aparelhos a partir da última versão em comum (base). Quem mudou vence;
+  // se os dois mudaram, vale este aparelho, e nas marcações do dia vale a maior.
+  merge(base, mine, theirs) {
+    const b0 = base || { name: null, tasks: [], habits: [] };
+    const pick = (b, m, t) => m === b ? t : t === b ? m : base ? m : t;
+    const list = (k, join) => {
+      const map = l => new Map(l.map(x => [x.id, x])), B = map(b0[k]), M = map(mine[k]), T = map(theirs[k]), out = [], same = (a, b) => JSON.stringify(a, Object.keys(a).sort()) === JSON.stringify(b, Object.keys(b).sort()) && Logic.sameLog(a.log, b.log);
+      for (const id of new Set([...T.keys(), ...M.keys()])) {
+        const b = B.get(id), m = M.get(id), t = T.get(id);
+        if (m && t) out.push(join(b || {}, m, t)); else if (!b || !same(m || t, b)) out.push(m || t); // apagado de um lado só some se o outro não mexeu
+      }
+      return out;
+    };
+    const fields = (b, m, t, ks) => Object.fromEntries(ks.map(k => [k, pick(b[k], m[k], t[k])]));
+    return { v: 1, name: pick(b0.name, mine.name, theirs.name),
+      tasks: list('tasks', (b, m, t) => ({ id: m.id, ...fields(b, m, t, ['t', 'made', 'done']) })),
+      habits: list('habits', (b, m, t) => {
+        const h = { id: m.id, ...fields(b, m, t, ['n', 'goal', 'unit', 'freq', 'color', 'ml', 'start']), log: {} }, bl = b.log || {};
+        if (!base && m.start < h.start) h.start = m.start;
+        for (const k of new Set([...Object.keys(m.log), ...Object.keys(t.log)])) {
+          const x = bl[k] || 0, y = m.log[k] || 0, z = t.log[k] || 0, v = Math.min(h.goal, y === x ? z : z === x ? y : Math.max(y, z)); if (v) h.log[k] = v }
+        return h }) };
+  },
+  sameLog(a = {}, b = {}) { const k = Object.keys(a); return k.length === Object.keys(b).length && k.every(x => a[x] === b[x]) },
+
+  // Tarefas feitas há mais de 30 dias não aparecem mais; limpa para o arquivo não crescer sem fim.
+  prune(tasks, today) { const min = Logic.add(today, -30); return tasks.filter(t => !t.done || t.done >= min) }
 };
 if (typeof module !== 'undefined') module.exports = Logic;

@@ -22,7 +22,9 @@ try {
   if (raw && !S) localStorage.setItem(KEY + '.resgate', raw); // ilegível: guarda o original antes de recomeçar
 } catch {}
 S = S || L.fresh(today);
-function save() {
+S.tasks = L.prune(S.tasks, today);
+function save(remote) {
+  if (!remote) Cloud.later();
   try { localStorage.setItem(KEY, JSON.stringify(S)); saveFailed = false }
   catch { if (!saveFailed) toast('Não consegui salvar neste aparelho.'); saveFailed = true }
 }
@@ -173,12 +175,19 @@ function taskSheet(t) {
   openSheet(`<form data-f="task"><h2 id="stitle">${t ? 'Editar tarefa' : 'Nova tarefa'}</h2><input id="ftask" aria-labelledby="stitle" autocomplete="off" maxlength="120" enterkeyhint="done" placeholder="O que você quer fazer?" value="${esc(t ? t.t : '')}"><button class="go press">${t ? 'Salvar' : 'Adicionar'}</button>${t ? '<button type="button" class="del" data-do="deltask">Apagar tarefa</button>' : ''}</form>`, '#ftask');
   IN.dataset.id = t ? t.id : '';
 }
+const GOOGLE = '<button class="goog press" data-do="login"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285F4" d="M46.980 24.550c0-1.570-.15-3.090-.38-4.550H24v9.020h12.940c-.58 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#FBBC05" d="M10.530 28.590c-.48-1.450-.76-2.990-.76-4.590s.27-3.140.76-4.590l-7.980-6.190C.92 16.460 0 20.120 0 24c0 3.880.92 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg>Fazer login com o Google</button>';
+function account() {
+  if (!Cloud.enabled) return ''; const u = Cloud.user();
+  return u ? `<h2>Conta</h2><p class="hint" style="margin:0">${esc(u.email)}<br><span id="cstat">${esc(Cloud.status())}</span></p><button class="line" data-do="logout">Sair</button><button class="line" data-do="askerase">Apagar dados da nuvem</button>`
+    : `<h2>Conta</h2><p class="hint" style="margin:0">Entre para ter backup automático e usar em mais de um aparelho.</p>${GOOGLE}`;
+}
+function welcome() { openSheet(`<h2 id="stitle">Guardar seus hábitos na sua conta?</h2><p class="hint" style="margin:0">Com o Google, o backup é automático e você pode usar em outros aparelhos. O app só recebe seu e-mail.</p>${GOOGLE}<button class="plain" data-do="noaccount">Usar sem conta</button>`) }
 function describe(h) { return h.goal > 1 ? `${h.goal} ${esc(h.unit)}` + (h.ml ? `, ${L.liters(h.goal * h.ml)}` : '') : h.freq === 'livre' ? 'quando eu fizer' : 'todo dia' }
 function settings() {
-  openSheet(`<h2 id="stitle">Seus hábitos</h2>${S.habits.map(h => `<button class="line" data-do="edit" data-h="${h.id}" style="${paint(h.color)}"><i></i><span class="nm">${esc(h.n)}</span><small>${describe(h)}</small></button>`).join('')}
+  openSheet(`${account()}<h2 id="stitle"${Cloud.enabled ? ' style="margin-top:24px"' : ''}>Seus hábitos</h2>${S.habits.map(h => `<button class="line" data-do="edit" data-h="${h.id}" style="${paint(h.color)}"><i></i><span class="nm">${esc(h.n)}</span><small>${describe(h)}</small></button>`).join('')}
     <button class="line" data-do="newhabit"><span class="nm">Novo hábito</span><small>+</small></button>
     <label class="f" for="fname">Seu nome</label><input id="fname" maxlength="30" autocomplete="off" value="${esc(S.name)}">
-    <p class="f">Backup</p><p class="hint">Os dados ficam só neste aparelho. Salve uma cópia de vez em quando.</p>
+    <p class="f">Backup</p><p class="hint">${Cloud.user() ? 'Seus dados também estão na sua conta. A cópia é uma garantia a mais.' : 'Os dados ficam só neste aparelho. Salve uma cópia de vez em quando.'}</p>
     <button class="line" data-do="export">Salvar uma cópia</button><label class="line file">Restaurar uma cópia<input type="file" id="fimport" accept=".json,application/json"></label>`);
 }
 let E = null; // rascunho do hábito em edição
@@ -208,7 +217,12 @@ async function exportData() {
 
 // ---------- eventos ----------
 const act = {
-  tab: d => go(+d.v), settings, newtask: () => { if (tab) go(0); taskSheet() }, newhabit: () => habitSheet(), edit: d => habitSheet(habit(d.h)), export: exportData,
+  login: async () => { if (!navigator.onLine) return toast('Sem internet para fazer login.'); await Cloud.login() },
+  logout: () => { Cloud.logout(); closeSheet(); toast('Você saiu. Os dados continuam neste aparelho.') },
+  noaccount: () => { try { localStorage.setItem('habitos.semconta', '1') } catch {} closeSheet() },
+  askerase: () => openSheet('<h2 id="stitle">Apagar dados da nuvem?</h2><p class="hint" style="margin:0">A cópia na sua conta será apagada e você vai sair. Os dados deste aparelho continuam aqui. Não dá para desfazer.</p><button class="del" data-do="erase">Apagar da nuvem</button><button class="plain" data-do="settings">Cancelar</button>'),
+  erase: async () => { closeSheet(); try { await Cloud.erase(); toast('Dados da nuvem apagados.') } catch { toast('Não consegui apagar. Tente de novo com internet.') } },
+  tab: d => go(+d.v), settings, newtask: () => { if (tab) go(0); taskSheet() }, newhabit: () => S.habits.length < 60 ? habitSheet() : toast('O limite é de 60 hábitos.'), edit: d => habitSheet(habit(d.h)), export: exportData,
   toggle: d => { const h = habit(d.h); setCount(h, today, L.done(h, today) ? 0 : 1); save(); syncHabits() },
   step: d => { const h = habit(d.h), i = +d.i; setCount(h, today, L.count(h, today) === i + 1 ? i : i + 1); save(); syncHabits() },
   chip: d => { if (cur === d.h) return; cur = d.h; sel = ''; full = false; V[1].scrollTop = 0; drawStreaks(true); const c = $('#chips'), b = $('[aria-pressed=true]', c); c.scrollLeft = b.offsetLeft - (c.clientWidth - b.offsetWidth) / 2 },
@@ -252,8 +266,21 @@ IN.addEventListener('change', async e => {
 
 // ---------- início e virada do dia ----------
 function draw() { drawHead(); drawHabits(); drawTasks(); drawStreaks() }
-function tick() { const k = L.key(new Date()); if (k !== today) { today = k; sel = ''; draw() } else drawHead() }
+function tick() { const k = L.key(new Date()); if (k !== today) { today = k; sel = ''; S.tasks = L.prune(S.tasks, today); draw() } else drawHead() }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick() }); setInterval(tick, 30000);
-save(); draw(); tabs.set(0); go(0);
+save(true); draw(); tabs.set(0); go(0);
+const host = {
+  get: () => S, toast, onStatus: () => { const e = $('#cstat'); if (e) e.textContent = Cloud.status() },
+  set: n => { if (L.canon(n) === L.canon(S)) return; S = n; save(true); draw() },
+  reset: () => { try { localStorage.setItem(KEY + '.resgate', JSON.stringify(S)) } catch {} S = L.fresh(today); save(true); draw() }
+};
+if (Cloud.enabled) {
+  Cloud.bind(host);
+  Cloud.finish().then(r => {
+    if (r && r !== 'ok') toast(r); if (r === 'ok') toast('Conta conectada.');
+    if (!r && !Cloud.user() && !localStorage.getItem('habitos.semconta')) welcome();
+    Cloud.start(host);
+  });
+}
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 }

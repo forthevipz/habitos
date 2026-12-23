@@ -88,6 +88,8 @@ ul{list-style:none;margin:0;padding:0}li{overflow:hidden}
 .f{display:block;margin:14px 0 0;font-weight:600;font-size:.94rem}
 .in input:not([type=file]){display:block;width:100%;height:52px;margin:6px 0 0;border:0;border-radius:18px;padding:0 16px;background:var(--s);font-size:1.0625rem;font-weight:500;-webkit-appearance:none;appearance:none;text-align:left}
 .go{width:100%;min-height:54px;margin-top:18px;border-radius:27px;background:var(--i);color:var(--g);font-weight:600}
+.goog{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:54px;margin-top:12px;border-radius:27px;background:#fff;box-shadow:inset 0 0 0 1px #747775;color:#1f1f1f;font-weight:600}.goog svg{width:20px;stroke:none}
+.plain{width:100%;min-height:48px;margin-top:4px;font-weight:600}
 .del{width:100%;min-height:48px;margin-top:4px;color:#b3261e;font-weight:600}
 .line{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:54px;text-align:left;font-weight:600}
 .line+.line{border-top:1px solid var(--s)}.line small{font-size:.9rem;font-weight:500;color:var(--m);text-align:right}
