@@ -39,18 +39,25 @@ const Logic = {
       h('leitura', 'Leitura', 1, '', 'dia', 'lilas')] };
   },
 
-  // Aceita só um backup com o formato certo; devolve null se não servir.
-  parse(text) {
+  COLORS: ['azul', 'verde', 'rosa', 'pessego', 'lilas', 'amarelo'],
+  MIN: '2015-01-01',
+  // Data que existe de verdade, entre MIN e hoje.
+  valid(k, today) { return typeof k === 'string' && /^\d{4}-\d\d-\d\d$/.test(k) && k >= Logic.MIN && k <= today && Logic.key(Logic.date(k)) === k },
+
+  // Lê dados salvos ou um backup. Nada do arquivo passa sem conferência; devolve null se não servir.
+  parse(text, today = Logic.key(new Date())) {
     let s; try { s = JSON.parse(text) } catch { return null }
-    const day = /^\d{4}-\d\d-\d\d$/, str = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
-    if (!s || s.v !== 1 || !Array.isArray(s.tasks) || !Array.isArray(s.habits)) return null;
-    const id = x => /^[\w-]{1,40}$/.test(x);
-    const habits = s.habits.filter(h => h && id(h.id) && str(h.n, 40) && day.test(h.start) && h.log && typeof h.log === 'object').map(h => ({
-      id: h.id, n: str(h.n, 40), unit: str(h.unit, 20), start: h.start, color: str(h.color, 12),
-      goal: Math.min(16, Math.max(1, h.goal | 0)), ml: Math.min(2000, Math.max(0, h.ml | 0)), freq: h.freq === 'livre' ? 'livre' : 'dia',
-      log: Object.fromEntries(Object.entries(h.log).filter(([k, v]) => day.test(k) && v > 0).map(([k, v]) => [k, v | 0])) }));
-    if (habits.length !== s.habits.length) return null;
-    const tasks = s.tasks.filter(t => t && id(t.id) && str(t.t, 120)).map(t => ({ id: t.id, t: str(t.t, 120), made: day.test(t.made) ? t.made : Logic.key(new Date()), done: day.test(t.done) ? t.done : null }));
+    const str = (x, n) => typeof x === 'string' ? x.slice(0, n) : '', int = (x, a, b) => Math.min(b, Math.max(a, Math.trunc(Number(x)) || 0));
+    const id = x => typeof x === 'string' && /^[\w-]{1,40}$/.test(x), unique = l => new Set(l.map(x => x.id)).size === l.length;
+    if (!s || s.v !== 1 || !Array.isArray(s.tasks) || !Array.isArray(s.habits) || s.habits.length > 60 || s.tasks.length > 5000) return null;
+    if (!s.habits.every(h => h && id(h.id) && str(h.n, 40) && h.log && typeof h.log === 'object') || !s.tasks.every(t => t && id(t.id) && str(t.t, 120)) || !unique(s.habits) || !unique(s.tasks)) return null;
+    // tolera um dia à frente, para quem viaja entre fusos
+    const day = Logic.add(today, 1);
+    const habits = s.habits.map(h => { const goal = int(h.goal, 1, 16); return {
+      id: h.id, n: str(h.n, 40), goal, unit: str(h.unit, 20), freq: h.freq === 'livre' ? 'livre' : 'dia', color: Logic.COLORS.includes(h.color) ? h.color : 'azul',
+      ml: int(h.ml, 0, 2000), start: Logic.valid(h.start, day) ? h.start : today,
+      log: Object.fromEntries(Object.entries(h.log).filter(([k, v]) => Logic.valid(k, day) && int(v, 0, goal)).map(([k, v]) => [k, int(v, 0, goal)])) } });
+    const tasks = s.tasks.map(t => ({ id: t.id, t: str(t.t, 120), made: Logic.valid(t.made, day) ? t.made : today, done: Logic.valid(t.done, day) ? t.done : null }));
     return { v: 1, name: str(s.name, 30), tasks, habits };
   }
 };

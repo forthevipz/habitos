@@ -9,3 +9,12 @@ test('tarefas passam, feitas somem',()=>a.deepEqual(L.tasksFor([{id:1,done:null}
 test('8 copos de 250 = 2 L',()=>{const w=L.fresh(T).habits[0];a.equal(L.liters(w.goal*w.ml),'2 L');a.equal(L.liters(1250),'1,25 L')});
 test('backup vai e volta; lixo é recusado',()=>{const s=L.fresh(T);a.deepEqual(L.parse(JSON.stringify(s)),s);for(const x of['','{}','[]','null','{"v":1,"tasks":[],"habits":[{}]}'])a.equal(L.parse(x),null)});
 test('virada de horário de verão',()=>a.equal(L.diff('2026-03-01','2026-04-01'),31));
+
+const mal=f=>{const s=L.fresh(T);f(s);return L.parse(JSON.stringify(s),T)};
+test('backup adulterado: valores perigosos são trocados por seguros',()=>{
+  a.equal(mal(s=>s.habits[0].color='constructor').habits[0].color,'azul');
+  for(const d of['0001-01-01','2026-99-99','2026-02-30','2999-01-01'])a.equal(mal(s=>s.habits[0].start=d).habits[0].start,T);
+  a.deepEqual(mal(s=>s.habits[0].log={[T]:1e9,'2026-13-01':1,'__proto__x':1,'2026-12-01':'x'}).habits[0].log,{[T]:8})});
+test('backup adulterado: estrutura ruim é recusada',()=>{
+  a.equal(mal(s=>s.habits[1].id='agua'),null);a.equal(mal(s=>s.habits[0].id=5),null);a.equal(mal(s=>s.habits[0].id='"><img src=x>'),null);
+  a.equal(mal(s=>s.habits=Array.from({length:61},(_,i)=>({...s.habits[0],id:'a'+i}))),null);a.equal(mal(s=>s.tasks=[null]),null)});

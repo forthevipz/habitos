@@ -17,7 +17,10 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 
 // ---------- dados ----------
 let today = L.key(new Date()), S, saveFailed = false;
-try { S = L.parse(localStorage.getItem(KEY) || '') } catch {}
+try {
+  const raw = localStorage.getItem(KEY); S = L.parse(raw || '');
+  if (raw && !S) localStorage.setItem(KEY + '.resgate', raw); // ilegível: guarda o original antes de recomeçar
+} catch {}
 S = S || L.fresh(today);
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); saveFailed = false }
@@ -187,7 +190,7 @@ function habitSheet(h) {
     <div style="margin-top:8px">${step('goal', 'Meta por dia')}</div>
     <div id="many"><label class="f" for="fu">O que você conta</label><input id="fu" maxlength="20" autocomplete="off" value="${esc(E.unit)}">${step('ml', 'Tamanho em ml')}<p class="hint" id="mlhint"></p></div>
     <p class="f">Cor</p><div class="sw">${Object.keys(COL).map(c => `<button type="button" data-do="color" data-v="${c}" aria-label="${CN[c]}" style="${paint(c)}"><i></i></button>`).join('')}</div>
-    <label class="f" for="fs">Começou em</label><input id="fs" type="date" max="${today}" value="${E.start}">
+    <label class="f" for="fs">Começou em</label><input id="fs" type="date" min="${L.MIN}" max="${today}" value="${E.start}">
     <button class="go press">Salvar</button>${h ? '<button type="button" class="del" data-do="delhabit">Apagar hábito</button>' : ''}</form>`, h ? null : '#fn');
   syncEdit();
 }
@@ -231,7 +234,7 @@ IN.addEventListener('submit', e => {
     if (!still.matches) li.animate([{ height: 0, opacity: 0 }, { height: li.offsetHeight + 'px', opacity: 1 }], { duration: 420, delay: 90, fill: 'backwards', easing: EASE });
   } else {
     const n = $('#fn').value.trim(); if (!n) return $('#fn').focus();
-    const s = $('#fs').value; Object.assign(E, { n, unit: $('#fu').value.trim() || 'vezes', start: s && s <= today ? s : today }); if (E.goal < 2) E.ml = 0;
+    const s = $('#fs').value; Object.assign(E, { n, unit: $('#fu').value.trim() || 'vezes', start: L.valid(s, today) ? s : today }); if (E.goal < 2) E.ml = 0;
     const old = habit(E.id); if (old) { // mudar a meta não apaga dias que já estavam completos
       if (E.goal !== old.goal) for (const k in old.log) if (k !== today && L.done(old, k)) old.log[k] = E.goal; else if (k !== today && old.log[k] >= E.goal) old.log[k] = E.goal - 1;
       if (old.log[today] > E.goal) old.log[today] = E.goal;
@@ -243,7 +246,7 @@ IN.addEventListener('submit', e => {
 IN.addEventListener('input', e => { if (e.target.id === 'fname') { S.name = e.target.value.trim(); save(); drawHead() } });
 IN.addEventListener('change', async e => {
   if (e.target.id !== 'fimport' || !e.target.files[0]) return;
-  const n = L.parse(await e.target.files[0].text()); closeSheet(); if (!n) return toast('Esse arquivo não é uma cópia do Hábitos.');
+  const f = e.target.files[0], n = f.size < 5e6 ? L.parse(await f.text()) : null; closeSheet(); if (!n) return toast('Esse arquivo não é uma cópia do Hábitos.');
   const old = S; S = n; save(); draw(); toast('Cópia restaurada', () => { S = old; save(); draw() });
 });
 
