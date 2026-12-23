@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hábitos</title>
+<meta name="claude:search" content="Habit tracker and to-do list for iPhone, in Portuguese. The home screen has a greeting, water glasses as drops, meals, workout and reading check-ins, and a daily task list that carries over. A streaks tab shows a grid of four-pointed stars per habit. Cream background, pastel cards, black bottom bar. Also: habit streaks app, water tracker, daily planner.">
+<meta name="theme-color" content="#fbf4e6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hábitos">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/180.png">
+<link rel="icon" href="icons/192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <main class="view" id="home">
+    <header><div><p class="date" id="date"></p><h1 id="hello"></h1></div><button class="ic press" data-do="settings" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M12 5.500v.01M12 12v.01M12 18.500v.01" stroke-width="3"/></svg></button></header>
+    <h2>Hábitos de hoje <button data-do="settings">Editar</button></h2>
+    <div id="habits"></div>
+    <h2>Tarefas <span id="left"></span></h2>
+    <ul id="tasks"></ul>
+    <button class="addl" data-do="newtask"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nova tarefa</button>
+  </main>
+  <main class="view" id="streaks">
+    <h1 id="sname"></h1>
+    <div class="chips" id="chips"></div>
+    <div id="sbody"></div>
+  </main>
+  <div class="fade"></div>
+  <div class="toast" id="toast" role="status" inert><span></span><button>Desfazer</button></div>
+  <nav class="dock">
+    <button class="tab" data-do="tab" data-v="0"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/></svg>Hoje</button>
+    <button class="plus press" data-do="newtask" aria-label="Nova tarefa"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="tab" data-do="tab" data-v="1"><svg viewBox="0 0 24 24"><path d="M12 1Q13.3 10.7 23 12Q13.3 13.3 12 23Q10.7 13.3 1 12Q10.7 10.7 12 1Z"/></svg>Streaks</button>
+  </nav>
+  <div class="scrim" id="scrim"></div>
+  <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="stitle" inert><div class="hd"><i></i></div><div class="in" id="in"></div></section>
+</div>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
