@@ -181,7 +181,7 @@ function account() {
   return u ? `<h2>Conta</h2><p class="hint" style="margin:0">${esc(u.email)}<br><span id="cstat">${esc(Cloud.status())}</span></p><button class="line" data-do="logout">Sair</button><button class="line" data-do="askerase">Apagar dados da nuvem</button>`
     : `<h2>Conta</h2><p class="hint" style="margin:0">Entre para ter backup automático e usar em mais de um aparelho.</p>${GOOGLE}`;
 }
-function welcome() { openSheet(`<h2 id="stitle">Guardar seus hábitos na sua conta?</h2><p class="hint" style="margin:0">Com o Google, o backup é automático e você pode usar em outros aparelhos. O app só recebe seu e-mail.</p>${GOOGLE}<button class="plain" data-do="noaccount">Usar sem conta</button>`) }
+function welcome() { openSheet(`<h2 id="stitle">Guardar seus hábitos na sua conta?</h2><p class="hint" style="margin:0">Com o Google, o backup é automático e você pode usar em outros aparelhos. O app só recebe seu nome e seu e-mail.</p>${GOOGLE}<button class="plain" data-do="noaccount">Usar sem conta</button>`) }
 function describe(h) { return h.goal > 1 ? `${h.goal} ${esc(h.unit)}` + (h.ml ? `, ${L.liters(h.goal * h.ml)}` : '') : h.freq === 'livre' ? 'quando eu fizer' : 'todo dia' }
 function settings() {
   openSheet(`${account()}<h2 id="stitle"${Cloud.enabled ? ' style="margin-top:24px"' : ''}>Seus hábitos</h2>${S.habits.map(h => `<button class="line" data-do="edit" data-h="${h.id}" style="${paint(h.color)}"><i></i><span class="nm">${esc(h.n)}</span><small>${describe(h)}</small></button>`).join('')}

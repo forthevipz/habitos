@@ -31,7 +31,7 @@ const Logic = {
 
   fresh(today) {
     const h = (id, n, goal, unit, freq, color, ml) => ({ id, n, goal, unit, freq, color, ml: ml || 0, start: today, log: {} });
-    return { v: 1, name: 'Thais', tasks: [], habits: [
+    return { v: 1, name: '', tasks: [], habits: [
       h('agua', 'Água', 8, 'copos', 'dia', 'azul', 250),
       h('plano', 'Plano alimentar', 4, 'refeições', 'dia', 'verde'),
       h('forca', 'Treino de força', 1, '', 'livre', 'rosa'),

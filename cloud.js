@@ -6,7 +6,7 @@ const Cloud = (() => {
   const rnd = () => [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
   const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
   const NAME = `projects/${C.projectId}/databases/(default)/documents`, ROOT = 'https://firestore.googleapis.com/v1/' + NAME, doc = uid => `${ROOT}/usuarios/${uid}`;
-  let host, idToken = null, exp = 0, status = '', busy = null, again = false, timer = 0;
+  let host, given = '', idToken = null, exp = 0, status = '', busy = null, again = false, timer = 0;
   const set = s => { status = s; host?.onStatus() };
   class Expired extends Error {}
 
@@ -20,7 +20,7 @@ const Cloud = (() => {
   async function login() {
     const raw = rnd(), state = rnd(); put('login', { raw, state, at: Date.now() });
     location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: C.clientId, redirect_uri: new URL('./', location.href).href,
-      response_type: 'id_token', scope: 'openid email', state, nonce: await sha(raw), prompt: 'select_account' }));
+      response_type: 'id_token', scope: 'openid email profile', state, nonce: await sha(raw), prompt: 'select_account' }));
   }
   // Volta do Google. Devolve null (não era uma volta), 'ok' ou o motivo da falha.
   async function finish() {
@@ -30,15 +30,15 @@ const Cloud = (() => {
     if (!p || h.get('state') !== p.state || Date.now() - p.at > 6e5) return 'O login expirou. Tente de novo.';
     if (h.has('error')) return 'Login cancelado.';
     const jwt = h.get('id_token'), nonce = await sha(p.raw); let c;
-    try { c = JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) } catch { return 'Resposta inválida do Google.' }
+    try { c = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0)))) } catch { return 'Resposta inválida do Google.' }
     if (c.nonce !== nonce || c.aud !== C.clientId) return 'Resposta inválida do Google.';
     try {
       const swap = n => post('https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=' + encodeURIComponent(C.apiKey), {
         postBody: new URLSearchParams({ id_token: jwt, providerId: 'google.com', nonce: n }).toString(), requestUri: 'http://localhost', /* mesmo valor que o SDK oficial usa neste tipo de login */ returnSecureToken: true });
       let r = await swap(p.raw); if (/NONCE/i.test(r.body.error?.message || '')) r = await swap(nonce);
       if (!r.ok) return /ADMIN_ONLY|DISABLED/.test(r.body.error?.message || '') ? 'Esta conta não tem acesso.' : 'O login falhou. Tente de novo.';
-      const b = r.body; idToken = b.idToken; exp = Date.now() + (b.expiresIn - 60) * 1000;
-      const owner = get('dono'); if (owner && owner !== b.localId) { put('base', null); host.reset() } // outra conta: não mistura os dados
+      const b = r.body; given = String(c.given_name || String(c.name || '').split(' ')[0]).trim().slice(0, 30); idToken = b.idToken; exp = Date.now() + (b.expiresIn - 60) * 1000;
+      const owner = get('dono'); if (owner && owner !== b.localId) { put('base', null); put('nomeGoogle', null); host.reset() } // outra conta: não mistura os dados
       put('dono', b.localId); put('sessao', { uid: b.localId, email: b.email || '', refresh: b.refreshToken }); return 'ok';
     } catch { return 'Sem conexão. Tente de novo.' }
   }
@@ -49,6 +49,13 @@ const Cloud = (() => {
     if (!r.ok) throw new Error('token ' + r.status);
     if (get('sessao')) put('sessao', { ...s, refresh: r.body.refresh_token }); exp = Date.now() + (r.body.expires_in - 60) * 1000;
     return idToken = r.body.id_token;
+  }
+  // Usa o primeiro nome da conta Google, sem passar por cima de um nome escolhido em Ajustes.
+  // 'Thais' era o nome fixo das primeiras versões.
+  function adoptName() {
+    const s = host.get(), last = get('nomeGoogle'); if (!given) return;
+    if (!s.name || s.name === last || (!last && s.name === 'Thais')) { host.set({ ...s, name: given }); later(300) }
+    put('nomeGoogle', given); given = '';
   }
   function logout() { idToken = null; clearTimeout(timer); put('sessao', null); set('') }
 
@@ -92,7 +99,7 @@ const Cloud = (() => {
   function start(h) {
     host = h; if (!enabled) return;
     document.addEventListener('visibilitychange', () => sync()); addEventListener('online', () => sync());
-    setInterval(() => { if (!document.hidden) sync() }, 60000); sync();
+    setInterval(() => { if (!document.hidden) sync() }, 60000); sync().then(adoptName);
   }
   return { enabled, login, finish, logout, erase, sync, later, start, user: () => enabled ? get('sessao') : null, status: () => status, bind: h => { host = h } };
 })();
