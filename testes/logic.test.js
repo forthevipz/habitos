@@ -28,4 +28,11 @@ test('junção: conflito no mesmo dia fica com o maior; desmarcar vale',()=>{con
   const r=L.merge(b,m,t);a.equal(r.habits[0].log[T],5);a.equal(r.habits[4].log[T],undefined)});
 test('junção: estável e igual nos dois sentidos quando não há conflito',()=>{const[b,m,t]=mk3();m.habits[0].log[T]=1;t.habits[2].log[T]=1;a.equal(L.canon(L.merge(b,m,t)),L.canon(L.merge(b,t,m)));const r=L.merge(b,m,t);a.equal(L.canon(L.merge(r,r,r)),L.canon(r))});
 test('app novo é reconhecido; usado não',()=>{const s=L.fresh(T);a.ok(L.pristine(s));s.habits[2].log[T]=1;a.ok(!L.pristine(s))});
-test('limpa tarefas feitas antigas',()=>a.equal(L.prune([{done:'2026-10-01'},{done:null},{done:T}],T).length,2));
+test('limpa tarefas feitas antigas',()=>a.equal(L.prune([{done:'2025-10-01'},{done:null},{done:T}],T).length,2));
+
+test('períodos: semana, mês, ano e bissexto',()=>{a.deepEqual(L.range('semana','2027-01-02'),{from:'2026-12-28',to:'2027-01-03'});a.deepEqual(L.range('mes','2028-02-10'),{from:'2028-02-01',to:'2028-02-29'});a.deepEqual(L.range('ano',T),{from:'2026-01-01',to:'2026-12-31'});
+  a.equal(L.shift('mes','2026-01-31',1),'2026-02-01');a.equal(L.shift('mes','2026-01-15',-1),'2025-12-01');a.equal(L.shift('semana',T,-1),'2026-12-14');a.equal(L.shift('ano',T,-1),'2025-01-01')});
+test('período: início no meio, hoje em aberto e sequência',()=>{const h=mk({start:'2026-12-10'},['2026-12-01','2026-12-10','2026-12-11','2026-12-20','2026-12-21','2026-12-22']);
+  a.deepEqual(L.period(h,'2026-12-01','2026-12-31',T),{done:5,sum:5,best:3,of:13});a.deepEqual(L.period(h,'2026-11-01','2026-11-30',T),{done:0,sum:0,best:0,of:0})});
+test('resumo: litros, tarefas e comparação só com período fechado',()=>{const s=L.fresh('2026-10-01');s.habits[0].log={'2026-11-02':8,'2026-11-03':4,'2026-10-05':8};s.tasks=[{id:'a',t:'A',made:T,done:'2026-11-05'},{id:'b',t:'B',made:T,done:null}];
+  const n=L.summary(s,'2026-11-01','2026-11-30',T);a.equal(n.stars,1);a.equal(n.prev,1);a.equal(n.tasks,1);a.equal(n.habits[0].s.sum*250,3000);a.equal(L.summary(s,'2026-12-01','2026-12-31',T).prev,null)});

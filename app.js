@@ -3,7 +3,7 @@ const L = Logic, KEY = 'habitos.v1';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const still = matchMedia('(prefers-reduced-motion: reduce)'), EASE = 'cubic-bezier(.2,.9,.25,1)';
-const COL = { azul: ['#b7caef', '#5f82bd'], verde: ['#cbd9b4', '#6c8a48'], rosa: ['#f5bfde', '#c2548f'], pessego: ['#f8cdb0', '#c96a35'], lilas: ['#d7cbef', '#7d62b5'], amarelo: ['#f3dc8f', '#a37c10'] };
+const COL = L.PAL;
 const CN = { azul: 'Azul', verde: 'Verde', rosa: 'Rosa', pessego: 'Pêssego', lilas: 'Lilás', amarelo: 'Amarelo' };
 const paint = c => { const [p, d] = COL[c] || COL.azul; return `--p:${p};--c:${d}` };
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -133,13 +133,71 @@ function drawStreaks(wave) {
   if (wave && !still.matches) $$('.grid', body).forEach((g, j) => [...g.children].slice(0, 400).forEach((c, i) => c.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: (Math.floor(i / 13) + i % 13) * 11 + j * 50, easing: EASE, fill: 'backwards' })));
 }
 
+// ---------- calendário ----------
+let month = L.range('mes', today).from, day = today; const track = $('#track');
+function monthHTML(m, off) {
+  const { from, to } = L.range('mes', m), lead = L.diff(L.monday(from), from), n = L.diff(from, to) + 1, daily = S.habits.filter(h => h.freq !== 'livre');
+  return `<div class="mon" style="left:${off * 100}%"${off ? ' inert' : ''}>${'<span></span>'.repeat(lead)}${Array.from({ length: n }, (_, i) => {
+    const k = L.add(from, i), on = S.habits.filter(h => L.done(h, k)), due = daily.filter(h => h.start <= k), all = due.length > 0 && due.every(h => L.done(h, k));
+    return `<button data-do="day" data-v="${k}" class="${(k === today ? 'now ' : '') + (k === day ? 'on' : '')}" ${k > today || k < L.MIN ? 'disabled' : ''} aria-label="${long(k)}, ${on.length} de ${S.habits.length} hábitos">${i + 1}<span class="dots">${all ? STAR : ''}${(all ? on.filter(h => h.freq === 'livre').slice(0, 2) : on.slice(0, 6)).map(h => `<i style="${paint(h.color)}"></i>`).join('')}</span></button>` }).join('')}</div>`;
+}
+const mx = val(0, .4, x => { for (const c of track.children) c.style.transform = `translateX(${x}px)` });
+const canNext = () => L.shift('mes', month, 1) <= today, canPrev = () => month > L.MIN;
+function drawMonth() {
+  const { from, to } = L.range('mes', month);
+  $('#cname').textContent = L.date(month).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase());
+  track.innerHTML = (canPrev() ? monthHTML(L.shift('mes', month, -1), -1) : '') + monthHTML(month, 0) + (canNext() ? monthHTML(L.shift('mes', month, 1), 1) : ''); mx.set(mx.x);
+  track.style.height = Math.ceil((L.diff(L.monday(from), from) + L.diff(from, to) + 1) / 7) * 54 + 'px';
+  $$('[data-do=month]').forEach(b => b.disabled = !(+b.dataset.v > 0 ? canNext() : canPrev()));
+}
+// troca o centro e compensa a posição: o movimento continua de onde estava e pode ser interrompido
+function moveMonth(n, v) { if (n > 0 ? !canNext() : !canPrev()) return spring(mx, 0, { d: .8, r: .4, v }); month = L.shift('mes', month, n); mx.x += n * track.clientWidth; drawMonth(); spring(mx, 0, { r: .38, v }) }
+{
+  let g = null, moved = false;
+  track.onpointerdown = e => { moved = false; g = { x: e.clientX, y: e.clientY, b: mx.x, on: false, h: [{ x: e.clientX, t: e.timeStamp }] } };
+  track.onpointermove = e => {
+    if (!g) return;
+    if (!g.on) { if (Math.abs(e.clientY - g.y) > 10) { g = null; return } if (Math.abs(e.clientX - g.x) < 10) return; g.on = moved = true; g.x = e.clientX; track.setPointerCapture(e.pointerId); cancelAnimationFrame(mx.raf); return }
+    g.h.push({ x: e.clientX, t: e.timeStamp }); let x = g.b + e.clientX - g.x; if (x > 0 ? !canPrev() : !canNext()) x = x * 120 / (240 + Math.abs(x)); mx.x = x; mx.set(x) };
+  track.onpointerup = track.onpointercancel = e => {
+    if (g && g.on) { const v = vel(g.h), p = mx.x + project(v), w = track.clientWidth; if (e.type === 'pointerup' && Math.abs(p) > w / 2) moveMonth(p > 0 ? -1 : 1, v); else spring(mx, 0, { d: .8, r: .4, v }) } g = null };
+  track.addEventListener('click', e => { if (moved) { e.stopPropagation(); moved = false } }, true);
+}
+function drawDay() {
+  const ts = S.tasks.filter(t => t.done === day), n = S.habits.filter(h => L.done(h, day)).length;
+  $('#cday').innerHTML = `<h2>${day === today ? 'Hoje' : long(day).replace(/^./, c => c.toUpperCase())}<span>${n} de ${S.habits.length}</span></h2>${S.habits.map(h => {
+    const c = L.count(h, day); return h.goal === 1 ? `<button class="row" data-do="mark" data-h="${h.id}" aria-pressed="${c > 0}" style="${paint(h.color)}"><i></i><span class="nm">${esc(h.n)}</span>${STAR}</button>`
+      : `<div class="row" style="${paint(h.color)}"><i></i><span class="nm">${esc(h.n)}<small>${c} de ${h.goal} ${esc(h.unit)}${h.ml ? ', ' + L.liters(c * h.ml) : ''}</small></span><div class="num"><button data-do="mark" data-h="${h.id}" data-d="-1" aria-label="${esc(h.n)}, diminuir" ${c ? '' : 'disabled'}>${MINUS}</button><b>${c}</b><button data-do="mark" data-h="${h.id}" data-d="1" aria-label="${esc(h.n)}, aumentar" ${c < h.goal ? '' : 'disabled'}>${PLUS}</button></div></div>` }).join('')}
+    ${ts.length ? `<h2>Tarefas feitas</h2>${ts.map(t => `<p class="hint">${esc(t.t)}</p>`).join('')}` : ''}`;
+}
+function drawCal() { drawMonth(); drawDay() }
+
+// ---------- resumo ----------
+let rtype = 'mes', ranchor = today, doc = null, turn = 0;
+async function drawReport() {
+  const my = ++turn, r = L.range(rtype, ranchor); doc = null;
+  $$('#rtype button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === rtype)); $('#rname').textContent = Report.label(rtype, r);
+  $$('[data-do=rmove]').forEach(b => b.disabled = +b.dataset.v > 0 ? L.shift(rtype, ranchor, 1) > today : r.from <= L.MIN);
+  $$('[data-do=share]').forEach(b => b.disabled = true);
+  const d = await Report.pages(S, rtype, ranchor, today); if (my !== turn) return; // só vale o último pedido
+  doc = d; d.canvases.forEach((c, i) => { c.setAttribute('role', 'img'); c.setAttribute('aria-label', `${d.title}, página ${i + 1}`) }); $('#rdoc').replaceChildren(...d.canvases);
+  $$('[data-do=share]').forEach(b => b.disabled = false);
+  if (!still.matches) $('#rdoc').animate([{ opacity: .3, transform: 'scale(.985)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: EASE });
+}
+async function give(files) { // no iPhone abre Compartilhar (Salvar em Arquivos, Imprimir); no computador baixa
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files })) try { return await navigator.share({ files }) } catch (e) { if (e.name === 'AbortError') return }
+  files.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000) }, i * 300));
+}
+
 // ---------- abas ----------
-const V = [$('#home'), $('#streaks')]; let tab = 0;
-const tabs = val(0, .001, p => { V[0].style.transform = `translateX(${-p * 28}%)`; V[0].style.opacity = 1 - p; V[1].style.transform = `translateX(${(1 - p) * 28}%)`; V[1].style.opacity = p });
+const V = [$('#home'), $('#cal'), $('#streaks'), $('#report')]; let tab = 0;
+const pos = V.map((v, i) => val(i ? 1 : 0, .001, x => { v.style.transform = x ? `translateX(${x * 28}%)` : ''; v.style.opacity = Math.max(0, 1 - Math.abs(x)); v.style.visibility = Math.abs(x) > .995 ? 'hidden' : 'visible' }));
+const enter = [() => {}, () => { month = L.range('mes', today).from; day = today; mx.x = 0; drawCal() }, () => { sel = ''; drawStreaks(true) }, () => drawReport()];
+function mark() { V.forEach((v, i) => v.inert = i !== tab); $$('.tab').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === tab)) }
 function go(n) {
-  if (n === tab && tabs.set2) { V[n].scrollTo({ top: 0, behavior: still.matches ? 'auto' : 'smooth' }); return }
-  tabs.set2 = true; if (n && !tab) { sel = ''; drawStreaks(true) } tab = n;
-  V[0].inert = !!n; V[1].inert = !n; $$('.tab').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === n)); spring(tabs, n, { r: .38 });
+  if (n === tab) return V[n].scrollTo({ top: 0, behavior: still.matches ? 'auto' : 'smooth' });
+  enter[n](); tab = n; mark();
+  pos.forEach((o, i) => { const t = Math.sign(i - n); if (i === n || Math.abs(o.x) < .99) { if (i === n && Math.abs(o.x) > .99) V[i].scrollTop = 0; spring(o, t, { r: .38 }) } else { o.x = t; o.set(t) } });
 }
 
 // ---------- aviso com desfazer ----------
@@ -223,6 +281,16 @@ const act = {
   askerase: () => openSheet('<h2 id="stitle">Apagar dados da nuvem?</h2><p class="hint" style="margin:0">A cópia na sua conta será apagada e você vai sair. Os dados deste aparelho continuam aqui. Não dá para desfazer.</p><button class="del" data-do="erase">Apagar da nuvem</button><button class="plain" data-do="settings">Cancelar</button>'),
   erase: async () => { closeSheet(); try { await Cloud.erase(); toast('Dados da nuvem apagados.') } catch { toast('Não consegui apagar. Tente de novo com internet.') } },
   tab: d => go(+d.v), settings, newtask: () => { if (tab) go(0); taskSheet() }, newhabit: () => S.habits.length < 60 ? habitSheet() : toast('O limite é de 60 hábitos.'), edit: d => habitSheet(habit(d.h)), export: exportData,
+  month: d => moveMonth(+d.v), day: d => { day = d.v; drawCal() },
+  mark: d => {
+    const h = habit(d.h), c = L.count(h, day), n = d.d ? Math.min(h.goal, Math.max(0, c + +d.d)) : c ? 0 : 1; setCount(h, day, n);
+    if (n && day < h.start) { h.start = day; toast(`${h.n} agora começa em ${L.date(day).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}.`) }
+    save(); syncHabits(); drawMonth(); const y = document.activeElement?.closest?.('#cday') && [d.h, d.d];
+    if (d.d) { drawDay(); if (y) $(`#cday [data-h="${y[0]}"][data-d="${y[1]}"]`)?.focus({ preventScroll: true }) } // recria os números
+    else { $(`#cday [data-h="${d.h}"]`).setAttribute('aria-pressed', n > 0); $('#cday h2 span').textContent = `${S.habits.filter(x => L.done(x, day)).length} de ${S.habits.length}` } // mantém a linha, para a estrela girar
+  },
+  rtype: d => { if (rtype !== d.v) { rtype = d.v; ranchor = today; drawReport() } }, rmove: d => { ranchor = L.shift(rtype, ranchor, +d.v); drawReport() },
+  share: async d => { if (!doc) return; try { await give(Report.files(doc, d.v)) } catch { toast('Não consegui gerar o arquivo. Tente de novo.') } },
   toggle: d => { const h = habit(d.h); setCount(h, today, L.done(h, today) ? 0 : 1); save(); syncHabits() },
   step: d => { const h = habit(d.h), i = +d.i; setCount(h, today, L.count(h, today) === i + 1 ? i : i + 1); save(); syncHabits() },
   chip: d => { if (cur === d.h) return; cur = d.h; sel = ''; full = false; V[1].scrollTop = 0; drawStreaks(true); const c = $('#chips'), b = $('[aria-pressed=true]', c); c.scrollLeft = b.offsetLeft - (c.clientWidth - b.offsetWidth) / 2 },
@@ -231,7 +299,7 @@ const act = {
   num: d => { E[d.k] = d.k === 'goal' ? Math.min(16, Math.max(1, E.goal + +d.d)) : Math.min(2000, Math.max(0, E.ml + d.d * 50)); syncEdit() },
   freq: d => { E.freq = d.v; syncEdit() }, color: d => { E.color = d.v; syncEdit() },
   deltask: () => { const id = IN.dataset.id; closeSheet(); removeTask(id) },
-  delhabit: () => { const i = S.habits.findIndex(h => h.id === E.id), [h] = S.habits.splice(i, 1); save(); closeSheet(); drawHabits(); drawStreaks(); toast("Hábito apagado", () => { S.habits.splice(i, 0, h); save(); drawHabits(); drawStreaks() }) }
+  delhabit: () => { const i = S.habits.findIndex(h => h.id === E.id), [h] = S.habits.splice(i, 1); save(); closeSheet(); drawHabits(); drawStreaks(); drawCal(); toast("Hábito apagado", () => { S.habits.splice(i, 0, h); save(); drawHabits(); drawStreaks(); drawCal() }) }
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-do]'); if (b) return act[b.dataset.do](b.dataset);
@@ -254,7 +322,7 @@ IN.addEventListener('submit', e => {
       if (old.log[today] > E.goal) old.log[today] = E.goal;
       for (const k in old.log) if (!old.log[k]) delete old.log[k];
       Object.assign(old, E, { log: old.log }) } else S.habits.push({ ...E, id: uid(), log: {} });
-    save(); closeSheet(); drawHabits(); drawStreaks();
+    save(); closeSheet(); drawHabits(); drawStreaks(); drawCal();
   }
 });
 IN.addEventListener('input', e => { if (e.target.id === 'fname') { S.name = e.target.value.trim(); save(); drawHead() } });
@@ -265,10 +333,10 @@ IN.addEventListener('change', async e => {
 });
 
 // ---------- início e virada do dia ----------
-function draw() { drawHead(); drawHabits(); drawTasks(); drawStreaks() }
-function tick() { const k = L.key(new Date()); if (k !== today) { today = k; sel = ''; S.tasks = L.prune(S.tasks, today); draw() } else drawHead() }
+function draw() { drawHead(); drawHabits(); drawTasks(); drawStreaks(); drawCal(); if (tab === 3) drawReport() }
+function tick() { const k = L.key(new Date()); if (k !== today) { if (day === today) { day = k; month = L.range('mes', k).from } if (ranchor === today) ranchor = k; today = k; sel = ''; S.tasks = L.prune(S.tasks, today); draw() } else drawHead() }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick() }); setInterval(tick, 30000);
-save(true); draw(); tabs.set(0); go(0);
+save(true); draw(); pos.forEach(o => o.set(o.x)); mark();
 const host = {
   get: () => S, toast, onStatus: () => { const e = $('#cstat'); if (e) e.textContent = Cloud.status() },
   set: n => { if (L.canon(n) === L.canon(S)) return; S = n; save(true); draw() },

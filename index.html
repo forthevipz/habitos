@@ -28,22 +28,38 @@
     <ul id="tasks"></ul>
     <button class="addl" data-do="newtask"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nova tarefa</button>
   </main>
+  <main class="view" id="cal">
+    <div class="nav"><h1 id="cname"></h1><span><button class="ic press" data-do="month" data-v="-1" aria-label="Mês anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="ic press" data-do="month" data-v="1" aria-label="Próximo mês"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></span></div>
+    <div class="wd" aria-hidden="true"><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span></div>
+    <div class="track" id="track"></div>
+    <div id="cday"></div>
+  </main>
   <main class="view" id="streaks">
     <h1 id="sname"></h1>
     <div class="chips" id="chips"></div>
     <div id="sbody"></div>
   </main>
+  <main class="view" id="report">
+    <h1>Resumo</h1>
+    <div class="seg" id="rtype"><button data-do="rtype" data-v="semana">Semana</button><button data-do="rtype" data-v="mes">Mês</button><button data-do="rtype" data-v="ano">Ano</button></div>
+    <div class="nav"><b id="rname"></b><span><button class="ic press" data-do="rmove" data-v="-1" aria-label="Período anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="ic press" data-do="rmove" data-v="1" aria-label="Próximo período"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></span></div>
+    <div class="acts"><button class="go press" data-do="share" data-v="pdf">Baixar PDF</button><button class="go alt press" data-do="share" data-v="png">Salvar imagem</button></div>
+    <div id="rdoc"></div>
+  </main>
   <div class="fade"></div>
   <div class="toast" id="toast" role="status" inert><span></span><button>Desfazer</button></div>
   <nav class="dock">
     <button class="tab" data-do="tab" data-v="0"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/></svg>Hoje</button>
+    <button class="tab" data-do="tab" data-v="1"><svg viewBox="0 0 24 24"><path d="M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM4 10.500h16M8.500 3.500V7M15.500 3.500V7"/></svg>Calendário</button>
     <button class="plus press" data-do="newtask" aria-label="Nova tarefa"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-    <button class="tab" data-do="tab" data-v="1"><svg viewBox="0 0 24 24"><path d="M12 1Q13.3 10.7 23 12Q13.3 13.3 12 23Q10.7 13.3 1 12Q10.7 10.7 12 1Z"/></svg>Streaks</button>
+    <button class="tab" data-do="tab" data-v="2"><svg viewBox="0 0 24 24"><path d="M12 1Q13.3 10.7 23 12Q13.3 13.3 12 23Q10.7 13.3 1 12Q10.7 10.7 12 1Z"/></svg>Streaks</button>
+    <button class="tab" data-do="tab" data-v="3"><svg viewBox="0 0 24 24"><path d="M7 3.500h7l4 4V19.500a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.500a1 1 0 0 1 1-1zM9.500 12h5M9.500 15.500h5"/></svg>Resumo</button>
   </nav>
   <div class="scrim" id="scrim"></div>
   <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="stitle" inert><div class="hd"><i></i></div><div class="in" id="in"></div></section>
 </div>
 <script src="logic.js"></script>
+<script src="report.js"></script>
 <script src="config.js"></script>
 <script src="cloud.js"></script>
 <script src="app.js"></script>

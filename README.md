@@ -6,6 +6,7 @@ Sem conta, os dados ficam só no aparelho. Com o login do Google, ficam também 
 
 - `index.html`, `app.css`, `app.js`: telas e animações
 - `logic.js`: streaks, tarefas e backup
+- `report.js`: resumo semanal, mensal e anual em PDF ou imagem
 - `cloud.js`: login com Google e sincronização, sem bibliotecas externas
 - `config.js`: identificadores do projeto Firebase (vazio = sem login)
 - `firestore.rules`: regras de acesso, para colar no console do Firebase

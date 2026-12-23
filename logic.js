@@ -93,7 +93,36 @@ const Logic = {
   },
   sameLog(a = {}, b = {}) { const k = Object.keys(a); return k.length === Object.keys(b).length && k.every(x => a[x] === b[x]) },
 
-  // Tarefas feitas há mais de 30 dias não aparecem mais; limpa para o arquivo não crescer sem fim.
-  prune(tasks, today) { const min = Logic.add(today, -30); return tasks.filter(t => !t.done || t.done >= min) }
+  // Guarda as tarefas feitas por pouco mais de um ano, para o resumo anual, e limpa o resto.
+  KEEP: 400,
+  prune(tasks, today) { const min = Logic.add(today, -Logic.KEEP); return tasks.filter(t => !t.done || t.done >= min).slice(-4000) },
+
+  // ---------- períodos e resumo ----------
+  PAL: { azul: ['#b7caef', '#5f82bd'], verde: ['#cbd9b4', '#6c8a48'], rosa: ['#f5bfde', '#c2548f'], pessego: ['#f8cdb0', '#c96a35'], lilas: ['#d7cbef', '#7d62b5'], amarelo: ['#f3dc8f', '#a37c10'] },
+  range(type, k) {
+    if (type === 'semana') { const from = Logic.monday(k); return { from, to: Logic.add(from, 6) } }
+    if (type === 'ano') return { from: k.slice(0, 4) + '-01-01', to: k.slice(0, 4) + '-12-31' };
+    const [y, m] = k.split('-').map(Number); return { from: k.slice(0, 7) + '-01', to: Logic.key(new Date(y, m, 0, 12)) };
+  },
+  shift(type, k, n) {
+    if (type === 'semana') return Logic.add(Logic.monday(k), 7 * n);
+    const [y, m] = k.split('-').map(Number); return Logic.key(type === 'ano' ? new Date(y + n, 0, 1, 12) : new Date(y, m - 1 + n, 1, 12));
+  },
+  // Um hábito dentro de um período. Dias antes do início e hoje em aberto não contam contra.
+  period(h, from, to, today) {
+    const a = from > h.start ? from : h.start, b = to < today ? to : today; let done = 0, sum = 0, run = 0, best = 0;
+    for (const k in h.log) if (k >= a && k <= b) sum += h.log[k];
+    for (let k = a; k <= b; k = Logic.add(k, 1)) if (Logic.done(h, k)) { done++; best = Math.max(best, ++run) } else if (k !== today) run = 0;
+    return { done, sum, best, of: a > b ? 0 : Logic.diff(a, b) + (b === today && !Logic.done(h, today) ? 0 : 1) };
+  },
+  summary(S, from, to, today) {
+    const habits = S.habits.filter(h => h.start <= to && h.start <= today).map(h => ({ h, s: Logic.period(h, from, to, today) })), stars = habits.reduce((n, x) => n + x.s.done, 0);
+    const best = habits.filter(x => x.h.freq !== 'livre').reduce((b, x) => x.s.best > b.run ? { run: x.s.best, n: x.h.n } : b, { run: 0, n: '' });
+    const list = S.tasks.filter(t => t.done && t.done >= from && t.done <= to);
+    const len = Logic.diff(from, to) + 1, pf = Logic.shift(len === 7 ? 'semana' : len > 31 ? 'ano' : 'mes', from, -1), pt = Logic.add(from, -1);
+    // só compara períodos fechados, com o anterior inteiro dentro do uso do app
+    const prev = to < today && S.habits.some(h => h.start <= pf) ? S.habits.reduce((n, h) => n + Logic.period(h, pf, pt, today).done, 0) : null;
+    return { habits, stars, best, list, tasks: from >= Logic.add(today, -Logic.KEEP) ? list.length : null, prev };
+  }
 };
 if (typeof module !== 'undefined') module.exports = Logic;
