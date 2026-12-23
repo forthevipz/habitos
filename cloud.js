@@ -34,7 +34,7 @@ const Cloud = (() => {
     if (c.nonce !== nonce || c.aud !== C.clientId) return 'Resposta inválida do Google.';
     try {
       const swap = n => post('https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=' + encodeURIComponent(C.apiKey), {
-        postBody: new URLSearchParams({ id_token: jwt, providerId: 'google.com', nonce: n }).toString(), requestUri: location.origin, returnSecureToken: true });
+        postBody: new URLSearchParams({ id_token: jwt, providerId: 'google.com', nonce: n }).toString(), requestUri: 'http://localhost', /* mesmo valor que o SDK oficial usa neste tipo de login */ returnSecureToken: true });
       let r = await swap(p.raw); if (/NONCE/i.test(r.body.error?.message || '')) r = await swap(nonce);
       if (!r.ok) return /ADMIN_ONLY|DISABLED/.test(r.body.error?.message || '') ? 'Esta conta não tem acesso.' : 'O login falhou. Tente de novo.';
       const b = r.body; idToken = b.idToken; exp = Date.now() + (b.expiresIn - 60) * 1000;
